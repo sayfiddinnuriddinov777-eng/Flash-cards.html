@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Flashcard Vault</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0c0f1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flashcard Vault">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0c0f1a;
+  --surface: #141827;
+  --surface2: #1c2235;
+  --border: rgba(255,255,255,0.07);
+  --gold: #e8c96d;
+  --gold2: #f5e0a0;
+  --blue: #4f8ef7;
+  --green: #4ade80;
+  --red: #f87171;
+  --text: #e8eaf0;
+  --muted: rgba(232,234,240,0.45);
+  --radius: 16px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'DM Sans',sans-serif;
+  display:flex;flex-direction:column;
+  background-image:
+    radial-gradient(ellipse 60% 40% at 80% 10%, rgba(79,142,247,0.07) 0%,transparent 60%),
+    radial-gradient(ellipse 50% 30% at 10% 90%, rgba(232,201,109,0.06) 0%,transparent 60%);
+}
+
+/* ── SCREENS ── */
+.screen{display:none;flex-direction:column;height:100%;overflow:hidden}
+.screen.active{display:flex}
+
+/* ── HEADER ── */
+.header{
+  padding:20px 20px 12px;
+  display:flex;align-items:center;gap:12px;
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.header-title{
+  font-family:'Playfair Display',serif;
+  font-size:20px;font-weight:700;
+  background:linear-gradient(135deg,var(--gold2),var(--gold));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.header-sub{font-size:12px;color:var(--muted);margin-top:1px}
+.back-btn{
+  width:36px;height:36px;border-radius:10px;
+  background:var(--surface2);border:1px solid var(--border);
+  color:var(--text);font-size:18px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+
+/* ── HOME SCREEN ── */
+#homeScreen .body{
+  flex:1;overflow-y:auto;padding:16px;
+  display:flex;flex-direction:column;gap:12px;
+}
+.home-top{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:0 4px;
+}
+.home-top h2{font-size:13px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+.add-btn{
+  display:flex;align-items:center;gap:6px;
+  padding:8px 14px;border-radius:10px;
+  background:linear-gradient(135deg,var(--gold),#c9a030);
+  border:none;color:#0c0f1a;
+  font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;
+  cursor:pointer;letter-spacing:0.3px;
+  transition:transform 0.15s,opacity 0.15s;
+}
+.add-btn:active{transform:scale(0.96);opacity:0.9}
+
+.folder-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:16px;
+  cursor:pointer;
+  transition:transform 0.15s,border-color 0.2s;
+  display:flex;align-items:center;gap:14px;
+}
+.folder-card:active{transform:scale(0.98)}
+.folder-card:hover{border-color:rgba(232,201,109,0.25)}
+.folder-icon{
+  width:48px;height:48px;border-radius:12px;
+  background:linear-gradient(135deg,rgba(232,201,109,0.15),rgba(232,201,109,0.05));
+  border:1px solid rgba(232,201,109,0.2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;flex-shrink:0;
+}
+.folder-info{flex:1}
+.folder-name{font-size:16px;font-weight:500;margin-bottom:3px}
+.folder-meta{font-size:12px;color:var(--muted)}
+.folder-progress{
+  margin-top:8px;height:3px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden;
+}
+.folder-progress-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:2px;transition:width 0.5s}
+.folder-actions{display:flex;gap:6px;flex-shrink:0}
+.icon-btn{
+  width:32px;height:32px;border-radius:8px;
+  background:var(--surface2);border:1px solid var(--border);
+  color:var(--muted);font-size:14px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+
+.empty-state{
+  flex:1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:40px;text-align:center;gap:12px;
+}
+.empty-icon{font-size:52px;opacity:0.3}
+.empty-text{color:var(--muted);font-size:15px;line-height:1.5}
+
+/* ── MODAL ── */
+.modal-overlay{
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,0.7);backdrop-filter:blur(6px);
+  z-index:500;align-items:flex-end;justify-content:center;
+}
+.modal-overlay.show{display:flex}
+.modal{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:24px 24px 0 0;
+  padding:24px 20px 40px;
+  width:100%;max-width:480px;
+  animation:slideUp 0.3s cubic-bezier(0.34,1.2,0.64,1);
+}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal h3{
+  font-family:'Playfair Display',serif;
+  font-size:20px;color:var(--gold2);
+  margin-bottom:20px;
+}
+.modal-handle{
+  width:40px;height:4px;border-radius:2px;
+  background:rgba(255,255,255,0.1);margin:0 auto 20px;
+}
+.input-group{margin-bottom:14px}
+.input-label{font-size:12px;color:var(--muted);margin-bottom:6px;display:block;letter-spacing:0.5px}
+.input-field{
+  width:100%;padding:12px 14px;
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:10px;
+  color:var(--text);
+  font-family:'DM Sans',sans-serif;font-size:15px;
+  outline:none;transition:border-color 0.2s;
+}
+.input-field:focus{border-color:rgba(232,201,109,0.4)}
+.input-field::placeholder{color:var(--muted)}
+.modal-btn{
+  width:100%;padding:14px;margin-top:6px;
+  border-radius:12px;border:none;
+  background:linear-gradient(135deg,var(--gold),#c9a030);
+  color:#0c0f1a;font-family:'DM Sans',sans-serif;
+  font-size:15px;font-weight:500;cursor:pointer;
+  transition:transform 0.15s;
+}
+.modal-btn:active{transform:scale(0.98)}
+.modal-btn.secondary{
+  background:var(--surface2);color:var(--text);
+  border:1px solid var(--border);margin-top:10px;
+}
+
+/* ── FOLDER SCREEN ── */
+#folderScreen .body{
+  flex:1;overflow-y:auto;padding:16px;
+  display:flex;flex-direction:column;gap:10px;
+}
+.folder-header-actions{
+  display:flex;gap:8px;margin-left:auto;
+}
+.study-btn{
+  padding:8px 14px;border-radius:10px;
+  background:linear-gradient(135deg,var(--blue),#2563eb);
+  border:none;color:#fff;font-size:12px;font-weight:500;
+  cursor:pointer;letter-spacing:0.3px;
+  display:flex;align-items:center;gap:5px;
+}
+.card-item{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:12px;padding:14px;
+  display:flex;align-items:flex-start;gap:12px;
+}
+.card-num{
+  font-size:11px;color:var(--muted);
+  background:var(--surface2);
+  padding:3px 7px;border-radius:6px;
+  flex-shrink:0;margin-top:2px;
+}
+.card-content{flex:1}
+.card-word{font-size:16px;font-weight:500;margin-bottom:4px}
+.card-meaning{font-size:13px;color:var(--muted);line-height:1.4}
+.card-example{font-size:12px;color:rgba(79,142,247,0.7);margin-top:4px;font-style:italic}
+.card-del{
+  width:28px;height:28px;border-radius:8px;
+  background:transparent;border:none;
+  color:rgba(248,113,113,0.4);font-size:16px;cursor:pointer;
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  transition:color 0.2s;
+}
+.card-del:active{color:var(--red)}
+
+/* ── STUDY SCREEN ── */
+#studyScreen{background:var(--bg)}
+#studyScreen .body{
+  flex:1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:20px;gap:20px;overflow:hidden;
+}
+.study-progress{
+  width:100%;max-width:360px;
+  display:flex;align-items:center;gap:12px;
+}
+.study-bar{
+  flex:1;height:4px;background:rgba(255,255,255,0.07);
+  border-radius:2px;overflow:hidden;
+}
+.study-bar-fill{
+  height:100%;background:linear-gradient(90deg,var(--blue),var(--gold));
+  border-radius:2px;transition:width 0.4s;
+}
+.study-count{font-size:13px;color:var(--muted)}
+
+/* FLASHCARD */
+.flashcard-wrap{
+  width:100%;max-width:360px;
+  perspective:1000px;
+  cursor:pointer;flex-shrink:0;
+}
+.flashcard{
+  width:100%;aspect-ratio:3/2;
+  position:relative;transform-style:preserve-3d;
+  transition:transform 0.55s cubic-bezier(0.4,0,0.2,1);
+  border-radius:20px;
+}
+.flashcard.flipped{transform:rotateY(180deg)}
+.fc-face{
+  position:absolute;inset:0;
+  border-radius:20px;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:28px;text-align:center;
+}
+.fc-front{
+  background:linear-gradient(145deg,#1a2645,#111e38);
+  border:1.5px solid rgba(79,142,247,0.3);
+  box-shadow:0 20px 60px rgba(0,0,0,0.5),0 0 40px rgba(79,142,247,0.08);
+}
+.fc-back{
+  background:linear-gradient(145deg,#1f2818,#141e10);
+  border:1.5px solid rgba(74,222,128,0.3);
+  box-shadow:0 20px 60px rgba(0,0,0,0.5),0 0 40px rgba(74,222,128,0.08);
+  transform:rotateY(180deg);
+}
+.fc-label{
+  font-size:10px;letter-spacing:2px;text-transform:uppercase;
+  margin-bottom:16px;opacity:0.4;
+}
+.fc-word{
+  font-family:'Playfair Display',serif;
+  font-size:clamp(24px,7vw,36px);
+  font-weight:700;
+  background:linear-gradient(135deg,#a8c5ff,var(--blue));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  margin-bottom:8px;line-height:1.2;
+}
+.fc-meaning{
+  font-size:clamp(16px,5vw,22px);
+  color:var(--green);font-weight:500;
+  line-height:1.3;margin-bottom:8px;
+}
+.fc-example{
+  font-size:13px;color:rgba(255,255,255,0.4);
+  font-style:italic;line-height:1.4;
+}
+.fc-tap-hint{
+  font-size:11px;color:var(--muted);
+  position:absolute;bottom:14px;
+  display:flex;align-items:center;gap:4px;opacity:0.6;
+}
+
+.study-actions{
+  display:flex;gap:12px;width:100%;max-width:360px;
+}
+.action-btn{
+  flex:1;padding:14px;border-radius:14px;
+  border:none;font-family:'DM Sans',sans-serif;
+  font-size:14px;font-weight:500;cursor:pointer;
+  transition:transform 0.15s,opacity 0.15s;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.action-btn:active{transform:scale(0.96)}
+.btn-forgot{background:rgba(248,113,113,0.12);color:var(--red);border:1px solid rgba(248,113,113,0.2)}
+.btn-known{background:rgba(74,222,128,0.12);color:var(--green);border:1px solid rgba(74,222,128,0.2)}
+
+.study-nav{display:flex;gap:8px;align-items:center}
+.nav-btn{
+  width:40px;height:40px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--border);
+  color:var(--text);font-size:18px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+.speak-btn{
+  width:44px;height:44px;border-radius:12px;
+  background:rgba(255,160,0,0.12);border:1px solid rgba(255,160,0,0.3);
+  color:#ffb300;font-size:20px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:transform 0.15s,background 0.2s;flex-shrink:0;
+}
+.speak-btn:active{transform:scale(0.9);background:rgba(255,160,0,0.25)}
+.speak-btn.speaking{animation:speakPulse 0.6s infinite alternate}
+@keyframes speakPulse{from{box-shadow:0 0 0 0 rgba(255,160,0,0.4)}to{box-shadow:0 0 0 8px rgba(255,160,0,0)}}
+.card-speak{
+  width:30px;height:30px;border-radius:8px;
+  background:rgba(255,160,0,0.1);border:1px solid rgba(255,160,0,0.25);
+  color:#ffb300;font-size:14px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:transform 0.15s;flex-shrink:0;
+}
+.card-speak:active{transform:scale(0.88)}
+.shuffle-btn{
+  padding:0 16px;height:40px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--border);
+  color:var(--muted);font-size:12px;cursor:pointer;
+  letter-spacing:0.5px;
+}
+
+/* ── RESULT ── */
+.result-overlay{
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,0.85);backdrop-filter:blur(10px);
+  z-index:600;align-items:center;justify-content:center;padding:24px;
+}
+.result-overlay.show{display:flex}
+.result-box{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:24px;padding:36px 28px;
+  text-align:center;width:100%;max-width:320px;
+  animation:popIn 0.4s cubic-bezier(0.34,1.4,0.64,1);
+}
+@keyframes popIn{from{transform:scale(0.7);opacity:0}to{transform:scale(1);opacity:1}}
+.result-icon{font-size:52px;margin-bottom:12px}
+.result-title{
+  font-family:'Playfair Display',serif;
+  font-size:24px;color:var(--gold2);margin-bottom:8px;
+}
+.result-stats{
+  display:flex;gap:12px;justify-content:center;margin:20px 0;
+}
+.rs{
+  flex:1;padding:12px;background:var(--surface2);
+  border-radius:12px;border:1px solid var(--border);
+}
+.rs-val{
+  font-family:'Playfair Display',serif;
+  font-size:22px;color:var(--text);font-weight:700;
+}
+.rs-lbl{font-size:11px;color:var(--muted);margin-top:2px}
+</style>
+</head>
+<body>
+
+<!-- HOME SCREEN -->
+<div class="screen active" id="homeScreen">
+  <div class="header">
+    <div>
+      <div class="header-title">📚 Flashcard Vault</div>
+      <div class="header-sub">Ingliz lug'atlaringiz</div>
+    </div>
+  </div>
+  <div class="body" id="homeBody">
+    <div class="home-top">
+      <h2>Papkalar</h2>
+      <button class="add-btn" onclick="openNewFolderModal()">＋ Papka</button>
+    </div>
+    <div id="folderList"></div>
+  </div>
+</div>
+
+<!-- FOLDER SCREEN -->
+<div class="screen" id="folderScreen">
+  <div class="header">
+    <button class="back-btn" onclick="goHome()">←</button>
+    <div style="flex:1">
+      <div class="header-title" id="folderScreenTitle">Papka</div>
+      <div class="header-sub" id="folderScreenMeta">0 ta karta</div>
+    </div>
+    <div class="folder-header-actions">
+      <button class="add-btn" style="padding:8px 12px;font-size:12px;background:linear-gradient(135deg,#4f8ef7,#2563eb);color:#fff" onclick="openBulkModal()">📋 Ko'p</button>
+      <button class="add-btn" style="padding:8px 12px;font-size:12px" onclick="openNewCardModal()">＋ Karta</button>
+      <button class="study-btn" onclick="startStudy()">▶ O'rgan</button>
+    </div>
+  </div>
+  <div class="body" id="folderBody"></div>
+</div>
+
+<!-- STUDY SCREEN -->
+<div class="screen" id="studyScreen">
+  <div class="header">
+    <button class="back-btn" onclick="goFolder()">←</button>
+    <div style="flex:1">
+      <div class="header-title" id="studyTitle">O'rganish</div>
+      <div class="header-sub" id="studySubtitle"></div>
+    </div>
+  </div>
+  <div class="body">
+    <div class="study-progress">
+      <div class="study-bar"><div class="study-bar-fill" id="studyBarFill" style="width:0%"></div></div>
+      <div class="study-count" id="studyCount">0/0</div>
+    </div>
+
+    <div class="flashcard-wrap" id="flashcardWrap">
+      <div class="flashcard" id="flashcard">
+        <div class="fc-face fc-front">
+          <div class="fc-label">SO'Z</div>
+          <div class="fc-word" id="fcWord">—</div>
+          <div class="fc-tap-hint" style="cursor:pointer" onclick="revealCard()">👆 ko'rish uchun bosing</div>
+        </div>
+        <div class="fc-face fc-back">
+          <div class="fc-label">MA'NO</div>
+          <div class="fc-meaning" id="fcMeaning">—</div>
+          <div class="fc-example" id="fcExample"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="study-actions" id="revealActions" style="gap:10px">
+      <button class="action-btn" style="background:rgba(79,142,247,0.15);color:var(--blue);border:1px solid rgba(79,142,247,0.3);font-size:16px;flex:1" onclick="revealCard()">👁 Ko'rish</button>
+      <button class="speak-btn" id="speakBtn" onclick="speakWord()" title="Talaffuz" style="width:52px;height:52px;font-size:22px;flex-shrink:0">📢</button>
+    </div>
+
+    <div class="study-actions" id="markActions" style="display:none;gap:10px">
+      <button class="action-btn btn-forgot" onclick="markCard(false)" style="flex:1">✗ Bilmadim</button>
+      <button class="action-btn btn-known" onclick="markCard(true)" style="flex:1">✓ Bildim</button>
+    </div>
+
+    <div class="study-nav">
+      <button class="nav-btn" onclick="prevCard()">←</button>
+      <button class="shuffle-btn" onclick="shuffleCards()">🔀 Aralash</button>
+      <button class="nav-btn" onclick="nextCard()">→</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="newFolderModal" onclick="closeModal('newFolderModal')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-handle"></div>
+    <h3>Yangi papka</h3>
+    <div class="input-group">
+      <label class="input-label">PAPKA NOMI</label>
+      <input class="input-field" id="newFolderName" placeholder="Masalan: Unit 5, IELTS, B2..." maxlength="40">
+    </div>
+    <div class="input-group">
+      <label class="input-label">EMOJI (ixtiyoriy)</label>
+      <input class="input-field" id="newFolderEmoji" placeholder="📗" maxlength="2">
+    </div>
+    <button class="modal-btn" onclick="createFolder()">Yaratish</button>
+    <button class="modal-btn secondary" onclick="closeModal('newFolderModal')">Bekor</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="newCardModal" onclick="closeModal('newCardModal')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-handle"></div>
+    <h3>Yangi karta</h3>
+    <div class="input-group">
+      <label class="input-label">INGLIZCHA SO'Z</label>
+      <input class="input-field" id="newCardWord" placeholder="Masalan: Ambiguous">
+    </div>
+    <div class="input-group">
+      <label class="input-label">O'ZBEKCHA MA'NO</label>
+      <input class="input-field" id="newCardMeaning" placeholder="Masalan: Noaniq, ikki ma'noli">
+    </div>
+    <div class="input-group">
+      <label class="input-label">MISOL JUMLA (ixtiyoriy)</label>
+      <input class="input-field" id="newCardExample" placeholder="The instructions were ambiguous.">
+    </div>
+    <button class="modal-btn" onclick="addCard()">Qo'shish</button>
+    <button class="modal-btn secondary" onclick="closeModal('newCardModal')">Bekor</button>
+  </div>
+</div>
+
+<!-- BULK IMPORT MODAL -->
+<div class="modal-overlay" id="bulkModal" onclick="closeModal('bulkModal')">
+  <div class="modal" onclick="event.stopPropagation()" style="padding-bottom:30px">
+    <div class="modal-handle"></div>
+    <h3>📋 Ko'p so'z qo'shish</h3>
+    <div class="input-group">
+      <label class="input-label">HAR QATORDA 1 SO'Z — ISTALGAN FORMAT:</label>
+      <div style="font-size:12px;color:var(--blue);margin-bottom:8px;line-height:1.8;background:var(--surface2);padding:10px;border-radius:8px">
+        apple = olma<br>
+        beautiful - chiroyli<br>
+        ambiguous : noaniq, ikki ma'noli<br>
+        run — yugurmoq
+      </div>
+      <textarea class="input-field" id="bulkText" rows="10"
+        placeholder="apple = olma&#10;beautiful - chiroyli&#10;ambiguous : noaniq&#10;run — yugurmoq&#10;..."
+        style="resize:none;line-height:1.6;font-size:14px"></textarea>
+    </div>
+    <div id="bulkPreview" style="font-size:12px;color:var(--muted);margin-bottom:8px;min-height:18px"></div>
+    <button class="modal-btn" onclick="importBulk()">✓ Qo'shish</button>
+    <button class="modal-btn secondary" onclick="closeModal('bulkModal')">Bekor</button>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div class="result-overlay" id="resultOverlay">
+  <div class="result-box">
+    <div class="result-icon" id="resultIcon">🎉</div>
+    <div class="result-title" id="resultTitle">Tugadi!</div>
+    <div class="result-stats">
+      <div class="rs"><div class="rs-val" id="rsKnown">0</div><div class="rs-lbl">Bildim ✓</div></div>
+      <div class="rs"><div class="rs-val" id="rsForgot">0</div><div class="rs-lbl">Bilmadim ✗</div></div>
+      <div class="rs"><div class="rs-val" id="rsTotal">0</div><div class="rs-lbl">Jami</div></div>
+    </div>
+    <button class="modal-btn" id="retryForgotBtn" onclick="retryForgotten()" style="background:linear-gradient(135deg,#f87171,#dc2626);margin-bottom:0">🔁 Bilmaganlarni qayta</button>
+    <button class="modal-btn secondary" onclick="restartStudy()" style="margin-top:8px">🔄 Hammasini takrorlash</button>
+    <button class="modal-btn secondary" onclick="goFolder()" style="margin-top:8px">📋 Kartalar</button>
+  </div>
+</div>
+
+<script>
+// ── STORAGE ──
+const STORAGE_KEY = 'flashcard_vault_v1';
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { folders: [] }; }
+  catch(e) { return { folders: [] }; }
+}
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// ── STATE ──
+let data = loadData();
+let currentFolderIdx = -1;
+let studyCards = [];
+let studyIndex = 0;
+let studyKnown = 0;
+let studyForgot = 0;
+let isFlipped = false;
+let forgottenCards = [];
+
+// ── HOME ──
+function goHome() {
+  showScreen('homeScreen');
+  renderHome();
+}
+
+function renderHome() {
+  const list = document.getElementById('folderList');
+  data = loadData();
+
+  if (data.folders.length === 0) {
+    list.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">📂</div>
+      <div class="empty-text">Hali papka yo'q.<br>Birinchi papkangizni yarating!</div>
+    </div>`;
+    return;
+  }
+
+  list.innerHTML = data.folders.map((f, i) => {
+    const total = f.cards.length;
+    const known = f.cards.filter(c => c.known).length;
+    const pct = total > 0 ? Math.round(known / total * 100) : 0;
+    return `<div class="folder-card" onclick="openFolder(${i})">
+      <div class="folder-icon">${f.emoji || '📗'}</div>
+      <div class="folder-info">
+        <div class="folder-name">${f.name}</div>
+        <div class="folder-meta">${total} ta karta · ${pct}% o'rganildi</div>
+        <div class="folder-progress">
+          <div class="folder-progress-fill" style="width:${pct}%"></div>
+        </div>
+      </div>
+      <div class="folder-actions">
+        <button class="icon-btn" onclick="event.stopPropagation();deleteFolder(${i})">🗑</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openNewFolderModal() {
+  document.getElementById('newFolderName').value = '';
+  document.getElementById('newFolderEmoji').value = '';
+  document.getElementById('newFolderModal').classList.add('show');
+  setTimeout(() => document.getElementById('newFolderName').focus(), 300);
+}
+
+function createFolder() {
+  const name = document.getElementById('newFolderName').value.trim();
+  if (!name) return;
+  const emoji = document.getElementById('newFolderEmoji').value.trim() || '📗';
+  data.folders.push({ name, emoji, cards: [], created: Date.now() });
+  saveData(data);
+  closeModal('newFolderModal');
+  renderHome();
+}
+
+function deleteFolder(i) {
+  if (!confirm(`"${data.folders[i].name}" papkasini o'chirasizmi?`)) return;
+  data.folders.splice(i, 1);
+  saveData(data);
+  renderHome();
+}
+
+// ── FOLDER ──
+function openFolder(i) {
+  currentFolderIdx = i;
+  showScreen('folderScreen');
+  renderFolder();
+}
+
+function renderFolder() {
+  const f = data.folders[currentFolderIdx];
+  document.getElementById('folderScreenTitle').textContent = `${f.emoji} ${f.name}`;
+  document.getElementById('folderScreenMeta').textContent = `${f.cards.length} ta karta`;
+
+  const body = document.getElementById('folderBody');
+  if (f.cards.length === 0) {
+    body.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">🃏</div>
+      <div class="empty-text">Hali karta yo'q.<br>"+ Karta" tugmasini bosing!</div>
+    </div>`;
+    return;
+  }
+
+  body.innerHTML = f.cards.map((c, i) => `
+    <div class="card-item">
+      <span class="card-num">${i+1}</span>
+      <div class="card-content">
+        <div class="card-word">${c.word}</div>
+        <div class="card-meaning">${c.meaning}</div>
+        ${c.example ? `<div class="card-example">"${c.example}"</div>` : ''}
+      </div>
+      <button class="card-speak" onclick="speakText('${c.word.replace(/'/g,"\\'")}')" title="Talaffuz">🔊</button>
+      <button class="card-del" onclick="deleteCard(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function openNewCardModal() {
+  document.getElementById('newCardWord').value = '';
+  document.getElementById('newCardMeaning').value = '';
+  document.getElementById('newCardExample').value = '';
+  document.getElementById('newCardModal').classList.add('show');
+  setTimeout(() => document.getElementById('newCardWord').focus(), 300);
+}
+
+function addCard() {
+  const word = document.getElementById('newCardWord').value.trim();
+  const meaning = document.getElementById('newCardMeaning').value.trim();
+  const example = document.getElementById('newCardExample').value.trim();
+  if (!word || !meaning) return;
+  data.folders[currentFolderIdx].cards.push({ word, meaning, example, known: false, added: Date.now() });
+  saveData(data);
+  closeModal('newCardModal');
+  renderFolder();
+}
+
+function deleteCard(i) {
+  data.folders[currentFolderIdx].cards.splice(i, 1);
+  saveData(data);
+  renderFolder();
+}
+
+function goFolder() {
+  document.getElementById('resultOverlay').classList.remove('show');
+  showScreen('folderScreen');
+  renderFolder();
+}
+
+// ── STUDY ──
+function startStudy() {
+  const f = data.folders[currentFolderIdx];
+  if (f.cards.length === 0) { alert("Avval karta qo'shing!"); return; }
+  studyCards = [...f.cards].map((c, i) => ({ ...c, origIdx: i }));
+  studyIndex = 0;
+  studyKnown = 0;
+  studyForgot = 0;
+  forgottenCards = [];
+  document.getElementById('studyTitle').textContent = `${f.emoji} ${f.name}`;
+  showScreen('studyScreen');
+  renderStudyCard();
+}
+
+function renderStudyCard() {
+  if (studyIndex >= studyCards.length) {
+    showResult(); return;
+  }
+  const card = studyCards[studyIndex];
+  document.getElementById('fcWord').textContent = card.word;
+  document.getElementById('fcMeaning').textContent = card.meaning;
+  document.getElementById('fcExample').textContent = card.example || '';
+
+  const fc = document.getElementById('flashcard');
+  fc.classList.remove('flipped');
+  isFlipped = false;
+
+  // Show Ko'rish, hide Bildim/Bilmadim
+  document.getElementById('revealActions').style.display = 'flex';
+  document.getElementById('markActions').style.display = 'none';
+
+  const pct = studyIndex / studyCards.length * 100;
+  document.getElementById('studyBarFill').style.width = pct + '%';
+  document.getElementById('studyCount').textContent = `${studyIndex + 1}/${studyCards.length}`;
+  document.getElementById('studySubtitle').textContent = `${studyKnown} bildim · ${studyForgot} bilmadim`;
+}
+
+function revealCard() {
+  if (isFlipped) return;
+  const fc = document.getElementById('flashcard');
+  fc.classList.add('flipped');
+  isFlipped = true;
+  // Show Bildim/Bilmadim, hide Ko'rish
+  document.getElementById('revealActions').style.display = 'none';
+  document.getElementById('markActions').style.display = 'flex';
+}
+
+function markCard(known) {
+  const card = studyCards[studyIndex];
+  if (known) {
+    studyKnown++;
+    card.known = true;
+  } else {
+    studyForgot++;
+    card.known = false;
+    forgottenCards.push({ ...card });
+  }
+  data.folders[currentFolderIdx].cards[card.origIdx].known = known;
+  saveData(data);
+  studyIndex++;
+  renderStudyCard();
+}
+
+function nextCard() {
+  if (studyIndex < studyCards.length - 1) { studyIndex++; renderStudyCard(); }
+}
+function prevCard() {
+  if (studyIndex > 0) { studyIndex--; renderStudyCard(); }
+}
+
+function shuffleCards() {
+  for (let i = studyCards.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [studyCards[i], studyCards[j]] = [studyCards[j], studyCards[i]];
+  }
+  studyIndex = 0;
+  renderStudyCard();
+}
+
+function showResult() {
+  const pct = studyCards.length > 0 ? Math.round(studyKnown / studyCards.length * 100) : 0;
+  document.getElementById('rsKnown').textContent = studyKnown;
+  document.getElementById('rsForgot').textContent = studyForgot;
+  document.getElementById('rsTotal').textContent = studyCards.length;
+  document.getElementById('resultIcon').textContent = pct >= 80 ? '🏆' : pct >= 50 ? '👍' : '💪';
+  document.getElementById('resultTitle').textContent = pct >= 80 ? 'Zo\'r!' : pct >= 50 ? 'Yaxshi!' : 'Davom eting!';
+  document.getElementById('resultOverlay').classList.add('show');
+  document.getElementById('studyBarFill').style.width = '100%';
+  document.getElementById('studyCount').textContent = `${studyCards.length}/${studyCards.length}`;
+  const retryBtn = document.getElementById('retryForgotBtn');
+  if (retryBtn) retryBtn.style.display = forgottenCards.length > 0 ? 'block' : 'none';
+}
+
+function retryForgotten() {
+  document.getElementById('resultOverlay').classList.remove('show');
+  if (forgottenCards.length === 0) return;
+  studyCards = forgottenCards.map(c => ({ ...c }));
+  forgottenCards = [];
+  studyIndex = 0;
+  studyKnown = 0;
+  studyForgot = 0;
+  const f = data.folders[currentFolderIdx];
+  document.getElementById('studyTitle').textContent = f.emoji + ' ' + f.name;
+  document.getElementById('studySubtitle').textContent = 'Bilmaganlar takrori';
+  showScreen('studyScreen');
+  renderStudyCard();
+}
+
+function restartStudy() {
+  document.getElementById('resultOverlay').classList.remove('show');
+  forgottenCards = [];
+  startStudy();
+}
+
+// ── SPEECH ──
+let voicesReady = false;
+
+function getUSVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  return voices.find(v => v.lang === 'en-US' && /Samantha|Karen|Google US|Alex/.test(v.name))
+    || voices.find(v => v.lang === 'en-US')
+    || voices.find(v => v.lang.startsWith('en-'))
+    || voices[0]
+    || null;
+}
+
+function speakText(text) {
+  if (!window.speechSynthesis) {
+    alert("Bu qurilma ovozni qo\'llab-quvvatlamaydi");
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  function doSpeak() {
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.lang = 'en-US';
+    utt.rate = 0.82;
+    utt.pitch = 1.0;
+    utt.volume = 1.0;
+
+    const voice = getUSVoice();
+    if (voice) utt.voice = voice;
+
+    const btn = document.getElementById('speakBtn');
+    if (btn) btn.classList.add('speaking');
+    utt.onend = () => { if (btn) btn.classList.remove('speaking'); };
+    utt.onerror = (e) => {
+      if (btn) btn.classList.remove('speaking');
+      console.warn('Speech error:', e.error);
+    };
+    window.speechSynthesis.speak(utt);
+  }
+
+  // If voices not loaded yet, wait a bit
+  const voices = window.speechSynthesis.getVoices();
+  if (voices.length === 0) {
+    window.speechSynthesis.onvoiceschanged = () => {
+      window.speechSynthesis.onvoiceschanged = null;
+      setTimeout(doSpeak, 100);
+    };
+    // Also try directly after short delay (iOS fallback)
+    setTimeout(doSpeak, 300);
+  } else {
+    doSpeak();
+  }
+}
+
+function speakWord() {
+  const word = document.getElementById('fcWord').textContent;
+  if (word && word !== '—') speakText(word);
+}
+
+// Preload voices on page load
+if (window.speechSynthesis) {
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged = () => {
+    window.speechSynthesis.getVoices();
+  };
+}
+
+// ── UTILS ──
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+// ── BULK IMPORT ──
+function openBulkModal() {
+  document.getElementById('bulkText').value = '';
+  document.getElementById('bulkPreview').textContent = '';
+  document.getElementById('bulkModal').classList.add('show');
+  setTimeout(() => document.getElementById('bulkText').focus(), 300);
+}
+
+function parseBulkText(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  const cards = [];
+  for (const line of lines) {
+    // Try separators: = | - | : | — | – | \t
+    const match = line.match(/^(.+?)\s*(?:=|-{1,2}|:|—|–|\t)\s*(.+)$/);
+    if (match) {
+      const word = match[1].trim();
+      const meaning = match[2].trim();
+      if (word && meaning) cards.push({ word, meaning, example: '', known: false, added: Date.now() });
+    }
+  }
+  return cards;
+}
+
+document.addEventListener('input', function(e) {
+  if (e.target.id === 'bulkText') {
+    const cards = parseBulkText(e.target.value);
+    const p = document.getElementById('bulkPreview');
+    if (cards.length > 0) {
+      p.textContent = `✓ ${cards.length} ta so'z aniqlandi`;
+      p.style.color = 'var(--green)';
+    } else if (e.target.value.trim()) {
+      p.textContent = '⚠ Format topilmadi. word = ma\'no formatida yozing';
+      p.style.color = 'var(--red)';
+    } else {
+      p.textContent = '';
+    }
+  }
+});
+
+function importBulk() {
+  const text = document.getElementById('bulkText').value;
+  const cards = parseBulkText(text);
+  if (cards.length === 0) { alert("Hech qanday so'z aniqlanmadi. Format: word = ma'no"); return; }
+  data.folders[currentFolderIdx].cards.push(...cards);
+  saveData(data);
+  closeModal('bulkModal');
+  renderFolder();
+  // show quick toast
+  showToast(`✓ ${cards.length} ta karta qo'shildi!`);
+}
+
+function showToast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    t.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--green);color:#0c0f1a;padding:10px 20px;border-radius:20px;font-size:14px;font-weight:500;z-index:999;transition:opacity 0.4s';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2500);
+}
+
+// Enter key support
+document.getElementById('newFolderName').addEventListener('keydown', e => { if(e.key==='Enter') createFolder(); });
+document.getElementById('newCardExample').addEventListener('keydown', e => { if(e.key==='Enter') addCard(); });
+
+// Init
+renderHome();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
